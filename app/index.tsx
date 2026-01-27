@@ -20,17 +20,29 @@ export default function LoginScreen() {
     try {
       const data = await loginUsuario({ email, password });
       if (data && data.token) {
-        await SecureStore.setItemAsync("token", data.token);
+  await SecureStore.setItemAsync("token", data.token);
         if (data.nome) {
           await SecureStore.setItemAsync("nome", data.nome);
         }
-        router.replace("/home");
+  router.replace("/home" as any);
       } else {
         alert("Falha no login: token não recebido.");
       }
     } catch (error) {
       console.error("Erro no login:", error);
       alert("Falha no login. Verifique suas credenciais.");
+    }
+  };
+
+  const handleGuest = async () => {
+    // Allow entry without login — store a guest marker and navigate to home
+    try {
+  await SecureStore.setItemAsync("token", "guest");
+  await SecureStore.setItemAsync("nome", "Convidado");
+  router.replace("/home" as any);
+    } catch (err) {
+      console.error("Erro ao entrar como convidado:", err);
+      alert("Não foi possível entrar como convidado.");
     }
   };
 
@@ -92,6 +104,15 @@ export default function LoginScreen() {
         activeOpacity={0.8}
       >
         <Text className="text-white text-center font-bold text-lg">Entrar</Text>
+      </TouchableOpacity>
+
+      {/* Guest entry */}
+      <TouchableOpacity
+        className="bg-secondary py-3.5 rounded-xl mb-4 border border-primary"
+        onPress={handleGuest}
+        activeOpacity={0.8}
+      >
+        <Text className="text-primary text-center font-bold text-lg">Entrar como convidado</Text>
       </TouchableOpacity>
 
       {/* Links */}
