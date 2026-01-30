@@ -1,46 +1,19 @@
-import React, { useState, useEffect } from "react";
-import { View, Text, TouchableOpacity, ScrollView, StatusBar } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { useEffect, useState } from "react";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 
-import { NavigationTab, Quiz, Chat, Message, UserProfile } from "./types";
+import { QUIZZES } from "../services/quezz";
+import { Chat, Message, NavigationTab, Quiz, UserProfile } from "../types";
 
 import AISearchBar from "./components/AISearchBar";
-import QuizCard from "./components/QuizCard";
-import QuizPlayer from "./components/QuizPlayer";
 import ChatList from "./components/ChatList";
 import ChatRoom from "./components/ChatRoom";
-import ProfileView from "./components/ProfileView";
+import QuizCard from "./components/QuizCard";
+import QuizPlayer from "./components/QuizPlayer";
+import ProfileView from "./ProfileView";
 
-const MOCK_QUIZZES: Quiz[] = [
-  {
-    id: "1",
-    title: "Explorando o Cosmos",
-    description: "Teste seus conhecimentos sobre as estrelas, planetas e galáxias distantes.",
-    category: "Ciência",
-    image: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&q=80&w=400",
-    questions: [
-      { id: "q1", text: "Qual é o maior planeta do nosso sistema solar?", options: ["Marte", "Saturno", "Júpiter", "Netuno"], correctAnswer: 2 },
-      { id: "q2", text: "Qual galáxia é a vizinha mais próxima da Via Láctea?", options: ["Andrômeda", "Triângulo", "Sombreiro", "Redemoinho"], correctAnswer: 0 },
-      { id: "q3", text: "Quem foi o primeiro homem a pisar na Lua?", options: ["Buzz Aldrin", "Yuri Gagarin", "Neil Armstrong", "John Glenn"], correctAnswer: 2 },
-      { id: "q4", text: "O que é um Buraco Negro?", options: ["Estrela morta", "Região de gravidade infinita", "Planeta sem luz", "Nuvem de gás"], correctAnswer: 1 },
-      { id: "q5", text: "Qual planeta é o Planeta Vermelho?", options: ["Vênus", "Marte", "Mercúrio", "Plutão"], correctAnswer: 1 }
-    ]
-  },
-  {
-    id: "2",
-    title: "Império Romano",
-    description: "Mergulhe na história de uma das civilizações mais influentes.",
-    category: "História",
-    image: "https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&q=80&w=400",
-    questions: [
-      { id: "h1", text: "Quem foi o primeiro imperador romano?", options: ["Júlio César", "Augusto", "Nero", "Trajano"], correctAnswer: 1 },
-      { id: "h2", text: "Onde ocorriam as lutas de gladiadores?", options: ["Panteão", "Fórum", "Coliseu", "Circo Máximo"], correctAnswer: 2 },
-      { id: "h3", text: "Qual rio banha a cidade de Roma?", options: ["Rio Pó", "Rio Tibre", "Rio Arno", "Rio Rubicão"], correctAnswer: 1 },
-      { id: "h4", text: "Qual era a língua oficial de Roma?", options: ["Grego", "Italiano", "Latim", "Espanhol"], correctAnswer: 2 },
-      { id: "h5", text: "Rômulo e Remo foram criados por:", options: ["Um urso", "Uma loba", "Um pastor", "Um leão"], correctAnswer: 1 }
-    ]
-  }
-];
+// Use centralized quizzes from services/quezz
+const MOCK_QUIZZES: Quiz[] = QUIZZES;
 
 const MOCK_CHATS: Chat[] = [
   { id: "c1", userName: "Ana Silva", lastMessage: "Ei, o quiz de física tá animal!", avatar: "https://i.pravatar.cc/150?u=ana", messages: [] },
@@ -51,8 +24,9 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavigationTab>(NavigationTab.QUIZZES);
   const [selectedQuiz, setSelectedQuiz] = useState<Quiz | null>(null);
   const [activeChat, setActiveChat] = useState<Chat | null>(null);
+  const [showQuizzesPage, setShowQuizzesPage] = useState(false);
 
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  // light-only mode: remove theme switching
   const [profile, setProfile] = useState<UserProfile>({
     name: "Mestre dos Quizzes",
     level: 12,
@@ -66,23 +40,16 @@ const App: React.FC = () => {
 
   useEffect(() => {
     (async () => {
-      const savedTheme = await AsyncStorage.getItem("app_theme");
       const savedProfile = await AsyncStorage.getItem("user_profile");
-
-      if (savedTheme) setTheme(savedTheme as "light" | "dark");
       if (savedProfile) setProfile(JSON.parse(savedProfile));
     })();
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem("app_theme", theme);
-  }, [theme]);
-
-  useEffect(() => {
     AsyncStorage.setItem("user_profile", JSON.stringify(profile));
   }, [profile]);
 
-  const toggleTheme = () => setTheme((prev) => (prev === "light" ? "dark" : "light"));
+  // theme toggle removed
 
   const handleAIResponse = (response: string, query: string) => {
     const newUserMsg: Message = { id: Date.now().toString(), senderId: "user", senderName: "Você", text: query, timestamp: Date.now() };
@@ -104,37 +71,30 @@ const App: React.FC = () => {
     setSelectedQuiz(null);
     setProfile((p) => ({
       ...p,
-      quizzesCompleted: p.quizzesCompleted + 1,
+      quizzesCompleted: (p.quizzesCompleted ?? 0) + 1,
       points: p.points + 100,
       level: Math.floor((p.points + 100) / 500) + 1
     }));
   };
 
   return (
-    <View className={`${theme === "dark" ? "dark" : ""} flex-1`}>
-      <StatusBar barStyle={theme === "dark" ? "light-content" : "dark-content"} />
+    <View className={`flex-1`}>
 
       {/* Header */}
       {activeTab !== NavigationTab.CHAT_ROOM && !selectedQuiz && (
-        <View className="px-6 pt-10 pb-4 flex-row justify-between items-center bg-white dark:bg-slate-900 border-b border-gray-100 dark:border-slate-800">
+        <View className="px-4 pt-4 pb-2 flex-row justify-between items-center bg-white dark:bg-slate-900 border-b border-gray-100 dark:border-slate-800">
           <View>
             <Text className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500">
               Status: Online
             </Text>
             <Text className="text-2xl font-black text-gray-900 dark:text-white">
-              QuizMaster <Text className="text-indigo-600">AI</Text>
+              VYRA <Text className="text-indigo-600">AI</Text>
             </Text>
           </View>
 
           <View className="flex-row items-center gap-3">
-            <TouchableOpacity onPress={toggleTheme} className="p-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-100 dark:border-slate-700">
-              <Text className="text-gray-600 dark:text-amber-400">
-                {theme === "light" ? "🌙" : "☀️"}
-              </Text>
-            </TouchableOpacity>
-
-            <View className="bg-amber-50 dark:bg-amber-900/20 px-4 py-2 rounded-2xl border border-amber-100 dark:border-amber-900/40 flex-row items-center">
-              <Text className="font-black text-sm text-amber-600 dark:text-amber-500 mr-2">
+            <View className="bg-amber-50 px-4 py-2 rounded-2xl border border-amber-100 flex-row items-center">
+              <Text className="font-black text-sm text-amber-600 mr-2">
                 {profile.points}
               </Text>
               <Text>⭐</Text>
@@ -147,16 +107,11 @@ const App: React.FC = () => {
       <View className="flex-1 bg-white dark:bg-slate-900">
         {selectedQuiz ? (
           <QuizPlayer quiz={selectedQuiz} onClose={completeQuiz} />
-        ) : activeTab === NavigationTab.QUIZZES ? (
+        ) : activeTab === NavigationTab.PROFILE ? (
+          <ProfileView profile={profile} onUpdateAvatar={updateAvatar} />
+        ) : showQuizzesPage ? (
+          // Full quizzes page
           <ScrollView className="p-6 space-y-8">
-            <View className="bg-indigo-600 rounded-2xl p-6">
-              <Text className="text-white font-black text-2xl mb-2">Mestre do Sistema Solar</Text>
-              <Text className="text-indigo-100 text-xs mb-4">5 questões • +100 Pontos</Text>
-              <TouchableOpacity onPress={() => setSelectedQuiz(MOCK_QUIZZES[0])} className="bg-white px-6 py-3 rounded-2xl">
-                <Text className="text-indigo-600 font-black text-xs">Jogar Agora</Text>
-              </TouchableOpacity>
-            </View>
-
             <View className="space-y-4">
               <View className="flex-row justify-between items-center">
                 <Text className="text-xl font-black text-gray-900 dark:text-white">Categorias</Text>
@@ -172,12 +127,31 @@ const App: React.FC = () => {
               </View>
             </View>
           </ScrollView>
-        ) : activeTab === NavigationTab.CHAT ? (
-          <ChatList chats={MOCK_CHATS} onSelectChat={handleSelectChat} />
-        ) : activeTab === NavigationTab.CHAT_ROOM && activeChat ? (
-          <ChatRoom chat={activeChat} onBack={() => setActiveTab(NavigationTab.CHAT)} />
         ) : (
-          <ProfileView profile={profile} onUpdateAvatar={updateAvatar} />
+          // Home view: featured quiz button + chat area below
+          <ScrollView className="p-6 space-y-6">
+              {!activeChat && (
+                <View className="bg-indigo-600 rounded-3xl p-6 items-center">
+                  <TouchableOpacity onPress={() => { setShowQuizzesPage(true); setSelectedQuiz(null); }} className="w-full items-center">
+                    <Text className="text-white font-black text-2xl mb-2">Mestre do Sistema Solar</Text>
+                    <Text className="text-indigo-100 text-xs mb-4">5 questões • +100 Pontos</Text>
+                    <View className="bg-white px-6 py-2 rounded-2xl w-56 items-center">
+                      <Text className="text-indigo-600 font-black text-xs">Ver Quizzes</Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+            <View className="space-y-4 items-center">
+              <View className="w-full">
+                {activeChat ? (
+                  <ChatRoom chat={activeChat} onBack={() => setActiveChat(null)} />
+                ) : (
+                  <ChatList chats={MOCK_CHATS} onSelectChat={handleSelectChat} />
+                )}
+              </View>
+            </View>
+          </ScrollView>
         )}
       </View>
 
@@ -214,17 +188,36 @@ const App: React.FC = () => {
 
         <View className="flex-row justify-around pb-6 pt-2">
           {[
-            { tab: NavigationTab.QUIZZES, label: "Quiz" },
-            { tab: NavigationTab.CHAT, label: "Chat" },
-            { tab: NavigationTab.PROFILE, label: "Perfil" },
+            // Note: we reuse existing NavigationTab values for highlighting only.
+            // Home -> show default home view (featured + chat area)
+            { tab: NavigationTab.QUIZZES, label: "HOME" },
+            // Quiz -> show full quizzes page
+            { tab: NavigationTab.CHAT, label: "QUIZ" },
+            // Perfil -> show profile view
+            { tab: NavigationTab.PROFILE, label: "PERFIL" },
           ].map(({ tab, label }) => {
             const active = activeTab === tab || (tab === NavigationTab.CHAT && activeTab === NavigationTab.CHAT_ROOM);
             return (
               <TouchableOpacity
                 key={tab}
                 onPress={() => {
-                  setActiveTab(tab);
-                  setSelectedQuiz(null);
+                  // Map footer buttons to the intended views without changing overall structure
+                  if (tab === NavigationTab.QUIZZES) {
+                    // HOME: show featured/home view
+                    setShowQuizzesPage(false);
+                    setSelectedQuiz(null);
+                    setActiveTab(NavigationTab.QUIZZES);
+                  } else if (tab === NavigationTab.CHAT) {
+                    // QUIZ: show quizzes listing
+                    setShowQuizzesPage(true);
+                    setSelectedQuiz(null);
+                    setActiveTab(NavigationTab.CHAT);
+                  } else if (tab === NavigationTab.PROFILE) {
+                    // PERFIL: open profile view
+                    setShowQuizzesPage(false);
+                    setSelectedQuiz(null);
+                    setActiveTab(NavigationTab.PROFILE);
+                  }
                 }}
                 className="items-center"
               >

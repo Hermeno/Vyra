@@ -1,5 +1,6 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
-import api from "./api"; // Axios já configurado com baseURL
+import { addUser, getUserByEmail, initDB } from "./sqlite.js";
 
 async function getAuthToken() {
   try {
@@ -16,14 +17,22 @@ async function getAuthToken() {
 export const  cadastroUsuario = async ({ nome, email, password }) => {
     const tipo = "aluno"
     try {
-        const response = await api.post('/auth/register', {
+        // Use local SQLite only: create user locally and return the user object.
+        const dbReady = await initDB();
+        const id = Date.now().toString();
+        const usuario = {
+            id,
             nome: nome,
-            email: email,
-            senha: password,
-            tipo: tipo,
-        });
-        console.log('Resposta do cadastro:', response.data);
-        return response;
+            name: nome,
+            email,
+            tipo,
+        };
+
+        if (dbReady) {
+            await addUser({ id: id.toString(), email, name: nome, password, avatar: null, tipo });
+        }
+
+        return { usuario };
     } catch (error) {
         throw error;
     }
@@ -32,31 +41,46 @@ export const  cadastroUsuario = async ({ nome, email, password }) => {
 
 export const loginUsuario = async ({ email, password }) => {
     try {
-        const response = await api.post('/auth/login', {
-            email: email,
-            senha: password,
-        });
-
-        if (response.status === 200) {
-            const { token, usuario } = response.data;
-
-            try {
-                await SecureStore.setItemAsync('token', token);
-                await SecureStore.setItemAsync('nome', usuario?.nome || "");
-                await SecureStore.setItemAsync('email', usuario?.email || "");
-                await SecureStore.setItemAsync('usuarioId', usuario?.id.toString() || "");
-                await SecureStore.setItemAsync('tipo', usuario?.tipo || "");
-                await SecureStore.setItemAsync('avatar', usuario?.avatar || "");
-
-                console.log("Dados do usuário salvos:", usuario);
-            } catch (storeErr) {
-                console.error('Erro ao salvar dados no SecureStore:', storeErr);
-            }
-
-            return response.data;
+        // Local login: check SQLite for user and validate password
+        const dbReady = await initDB();
+        let user = null;
+        if (dbReady) {
+            user = await getUserByEmail(email);
         } else {
-            throw new Error('Falha no login');
+            // fallback to AsyncStorage users list
+            try {
+                const raw = await AsyncStorage.getItem('local_users');
+                const list = raw ? JSON.parse(raw) : [];
+                user = list.find((u) => u.email === email) || null;
+            } catch (e) {
+                // ignore parse errors
+                user = null;
+            }
         }
+        if (!user) {
+            throw new Error('Usuário não encontrado');
+        }
+
+        // Note: passwords are stored as plain text in this simple local-only flow.
+        if (user.password !== password) {
+            throw new Error('Senha incorreta');
+        }
+
+        const token = `local-${user.id}`;
+
+        try {
+            await SecureStore.setItemAsync('token', token);
+            await SecureStore.setItemAsync('nome', user.name || user.nome || '');
+            await SecureStore.setItemAsync('email', user.email || '');
+            await SecureStore.setItemAsync('usuarioId', user.id.toString() || '');
+            await SecureStore.setItemAsync('tipo', user.tipo || '');
+            await SecureStore.setItemAsync('avatar', user.avatar || '');
+        } catch (storeErr) {
+            console.error('Erro ao salvar dados no SecureStore:', storeErr);
+        }
+
+        // return a shape similar to previous API: { token, usuario }
+        return { token, usuario: { ...user, nome: user.name || user.nome } };
     } catch (error) {
         console.error('Erro no login:', error);
         throw error;
@@ -69,13 +93,9 @@ export const loginUsuario = async ({ email, password }) => {
 // recuperar senha verificando token pra envio de email
 
 export const recuperarSenha = async (email) => {
-    try {
-        const response = await api.post('/auth/recuperar-senha', {
-            email: email,
-        });
-        return response.data;
-    } catch (error) {
-        throw error;
-    }
+    // Local-only flow: if user exists, indicate success; no email sent.
+    const user = await getUserByEmail(email);
+    if (!user) throw new Error('Usuário não encontrado');
+    return { ok: true, message: 'Usuário encontrado localmente' };
 };
  

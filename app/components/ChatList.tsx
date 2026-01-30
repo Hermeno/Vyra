@@ -1,13 +1,11 @@
 import React from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  ScrollView,
   Image,
   Pressable,
+  ScrollView,
+  Text,
+  View
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Chat } from '../types';
 
 interface ChatListProps {
@@ -17,37 +15,16 @@ interface ChatListProps {
 
 const ChatList: React.FC<ChatListProps> = ({ chats, onSelectChat }) => {
   return (
-    <View className="flex-1 bg-white dark:bg-slate-900">
-      <ScrollView
-        contentContainerClassName="px-6 py-8 pb-24"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Título */}
-        <Text className="text-3xl font-black text-gray-900 dark:text-white mb-8">
-          Mensagens
-        </Text>
-
-        {/* Search Bar */}
-        <View className="relative mb-10">
-          <TextInput
-            placeholder="Buscar amigos ou grupos..."
-            placeholderTextColor="#9CA3AF"
-            className="w-full bg-gray-50 dark:bg-slate-800 rounded-3xl py-4 pl-14 pr-6 text-sm text-gray-900 dark:text-white"
-          />
-          <Ionicons
-            name="search"
-            size={20}
-            className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-        </View>
+    <View className="flex-1 bg-white dark:bg-slate-900  ">
+      <ScrollView contentContainerClassName=" py-4 pb-24  "showsVerticalScrollIndicator={false}>
 
         {/* Lista de chats */}
-        <View className="space-y-3">
+        <View className="space-y-3 ">
           {chats.map(chat => (
             <Pressable
               key={chat.id}
               onPress={() => onSelectChat(chat)}
-              className="flex-row items-center p-4 bg-white dark:bg-slate-800 rounded-3xl border border-gray-50 dark:border-slate-800 active:scale-[0.98]"
+              className="flex-row items-center p-6 bg-white dark:bg-slate-800 rounded-3xl active:scale-[0.98]"
             >
               {/* Avatar */}
               <View className="relative">

@@ -1,12 +1,14 @@
-import { loginUsuario } from "@/services/auth";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useUser } from '../contexts/UserContext.js';
+import { loginUsuario } from "../services/auth.js";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { setUser } = useUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,26 +22,49 @@ export default function LoginScreen() {
     try {
       const data = await loginUsuario({ email, password });
       if (data && data.token) {
-  await SecureStore.setItemAsync("token", data.token);
-        if (data.nome) {
-          await SecureStore.setItemAsync("nome", data.nome);
+        // loginUsuario already stores token in SecureStore for local flow,
+        // but ensure it's present for compatibility.
+        try {
+          await SecureStore.setItemAsync("token", data.token);
+          if ((data as any).usuario?.nome) {
+            await SecureStore.setItemAsync("nome", (data as any).usuario.nome);
+          }
+        } catch (e) {
+          // ignore storage errors
         }
-  router.replace("/home" as any);
+        // populate global user context if available
+        try {
+          const usuario = (data as any)?.usuario;
+          if (usuario) {
+            setUser({
+              id: usuario.id?.toString() || usuario.usuarioId?.toString() || String(usuario._id || usuario.id || '0'),
+              name: usuario.nome || usuario.name || usuario.displayName || undefined,
+              email: usuario.email || undefined,
+            });
+          }
+        } catch (e) {
+          // ignore
+        }
+        router.replace("/home" as any);
       } else {
         alert("Falha no login: token não recebido.");
       }
     } catch (error) {
-      console.error("Erro no login:", error);
-      alert("Falha no login. Verifique suas credenciais.");
+  console.error("Erro no login:", error);
+  const msg = (error as any)?.message || String(error);
+  alert(msg || "Falha no login. Verifique suas credenciais.");
     }
   };
 
   const handleGuest = async () => {
     // Allow entry without login — store a guest marker and navigate to home
     try {
-  await SecureStore.setItemAsync("token", "guest");
-  await SecureStore.setItemAsync("nome", "Convidado");
-  router.replace("/home" as any);
+      await SecureStore.setItemAsync("token", "guest");
+      await SecureStore.setItemAsync("nome", "Convidado");
+      try {
+        setUser({ id: 'guest', name: 'Convidado', email: undefined });
+      } catch (e) {}
+      router.replace("/home" as any);
     } catch (err) {
       console.error("Erro ao entrar como convidado:", err);
       alert("Não foi possível entrar como convidado.");

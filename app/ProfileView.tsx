@@ -1,15 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import React from 'react';
 import {
-  View,
-  Text,
+  Alert,
   Image,
   Pressable,
   ScrollView,
-  Alert,
+  Text,
+  View,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
-import { UserProfile } from '../types';
+import { UserProfile } from './types';
 
 interface ProfileViewProps {
   profile: UserProfile;
