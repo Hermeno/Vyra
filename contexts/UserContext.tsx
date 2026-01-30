@@ -16,8 +16,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     // load persisted user from SecureStore (best-effort)
-    (async () => {
-      try {
+    (async () => { try {
         const id = await SecureStore.getItemAsync('usuarioId');
         const nome = await SecureStore.getItemAsync('nome');
         const email = await SecureStore.getItemAsync('email');
