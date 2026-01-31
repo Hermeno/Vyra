@@ -1,5 +1,5 @@
 import { Quiz } from '../types';
-
+// 5RHSYCYqLVihiIyV
 // Centralized quizzes data for the app. Exported so pages/components can import
 // only the data they need. Keep this file focused on content and simple helpers.
 

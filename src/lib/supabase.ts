@@ -1,18 +1,50 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+// Centralized, lazy Supabase client for the app.
+// This file must not run any network or seeding logic at import time.
 
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-  // eslint-disable-next-line no-console
-  console.warn('Supabase env vars are not set: EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY');
+let _client: any | null = null;
+
+function resolveConfig() {
+  const env: any = typeof process !== 'undefined' && process.env ? process.env : {};
+  let url = env.EXPO_PUBLIC_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL;
+  let anon = env.EXPO_PUBLIC_SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY;
+
+  // Try Expo Constants extras when running in Expo/Metro.
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const Constants = require('expo-constants').default;
+    const extra = (Constants && (Constants.expoConfig || Constants.manifest) && (Constants.expoConfig || Constants.manifest).extra) || Constants.extra;
+    if (extra) {
+      url = url || extra.EXPO_PUBLIC_SUPABASE_URL;
+      anon = anon || extra.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+    }
+  } catch (e) {
+    // not running in expo; that's fine
+  }
+
+  return { url, anon };
 }
 
-export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: true,
-    detectSessionInUrl: false,
-  },
-});
+export function getSupabaseConfig() {
+  const { url, anon } = resolveConfig();
+  return { url: url || null, hasAnonKey: Boolean(anon) };
+}
 
-export default supabase;
+export function getSupabase() {
+  if (_client) return _client;
+  const { url, anon } = resolveConfig();
+  if (!url) throw new Error('Supabase URL is not configured. Set EXPO_PUBLIC_SUPABASE_URL in your environment.');
+  if (!anon) throw new Error('Supabase anon key is not configured. Set EXPO_PUBLIC_SUPABASE_ANON_KEY in your environment.');
+  _client = createClient(url, anon as string);
+  return _client;
+}
+
+// Provide a `supabase` export for compatibility. It will be null until getSupabase() is called.
+export let supabase: any = null;
+export function initSupabase() {
+  supabase = getSupabase();
+  return supabase;
+}
+
+export default getSupabase;

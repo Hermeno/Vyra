@@ -13,6 +13,8 @@ export default function CadastroScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handleCadastro = async () => {
     const newUser = {
@@ -24,25 +26,41 @@ export default function CadastroScreen() {
       alert("Por favor, preencha todos os campos.");
       return;
     }
-
+    if (!acceptedTerms) {
+      alert('Você precisa aceitar os termos e a política de privacidade para continuar.');
+      return;
+    }
+    setLoading(true);
     try {
       const response = await cadastroUsuario(newUser);
-      alert("Cadastro realizado com sucesso!");
 
-      // Set user in context (Supabase auth subscription will also update state)
+      // cadastroUsuario returns { usuario, warning } or throws on network auth error
+      const usuario = (response && ((response as any).usuario || (response as any).user || response)) as any;
+
+      if (response && (response as any).warning) {
+        alert('Cadastro efetuado, mas houve uma advertência: ' + (response as any).warning);
+      } else if (response && (response as any).error) {
+        // our wrapper may return an error string when profile insert failed
+        alert('Cadastro efetuado, porém: ' + (response as any).error);
+      } else {
+        alert('Cadastro realizado com sucesso!');
+      }
+
+      // Update context with minimal info; the Supabase auth listener will populate full user when available
       try {
-        const usuario = (response && ((response as any).usuario || (response as any).user || response)) as any;
         if (usuario && usuario.id) {
-          try {
-            setUser({ id: usuario.id.toString(), name: usuario.nome || usuario.name || nome || undefined, email: usuario.email || email || undefined });
-          } catch (e) {}
+          setUser({ id: usuario.id.toString(), name: usuario.nome || usuario.name || nome || undefined, email: usuario.email || email || undefined });
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('setUser failed', e);
+      }
 
-      router.push("/");
-    } catch (error) {
-      console.error("Erro no cadastro:", error);
-      alert("Erro ao cadastrar. Verifique seus dados e tente novamente.");
+      router.push('/');
+    } catch (error: any) {
+      console.error('Erro no cadastro:', error);
+      alert(error?.message || 'Erro ao cadastrar. Verifique seus dados e tente novamente.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -109,13 +127,22 @@ export default function CadastroScreen() {
           </View>
         </View>
 
+        {/* Aceitar termos */}
+        <View className="flex-row items-center mb-4">
+          <TouchableOpacity onPress={() => setAcceptedTerms(!acceptedTerms)} className="mr-3">
+            <View style={{ width: 24, height: 24, borderRadius: 4, borderWidth: 1, borderColor: '#d1d5db', backgroundColor: acceptedTerms ? '#0ea5a4' : '#ffffff' }} />
+          </TouchableOpacity>
+          <Text className="text-text-light">Eu aceito os <Text className="text-primary">termos</Text> e a <Text className="text-primary">política de privacidade</Text></Text>
+        </View>
+
         {/* Botão de Cadastro */}
         <TouchableOpacity
-          className="bg-primary py-3.5 rounded-xl mb-4 shadow-md shadow-primary/30"
+          className={`py-3.5 rounded-xl mb-4 shadow-md ${acceptedTerms ? 'bg-primary shadow-primary/30' : 'bg-gray-300'}`}
           onPress={handleCadastro}
           activeOpacity={0.8}
+          disabled={!acceptedTerms || loading}
         >
-          <Text className="text-white text-center font-bold text-lg">Cadastrar</Text>
+          <Text className="text-white text-center font-bold text-lg">{loading ? 'Cadastrando...' : 'Cadastrar'}</Text>
         </TouchableOpacity>
 
         {/* Voltar para Login */}
