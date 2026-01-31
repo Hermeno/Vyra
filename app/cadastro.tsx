@@ -1,11 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useUser } from '../contexts/UserContext.js';
-import { cadastroUsuario } from "../services/auth.js";
-import { addUser, initDB } from "../services/sqlite.js";
+import { cadastroUsuario } from "../src/services/auth.wrapper";
 
 
 export default function CadastroScreen() {
@@ -31,53 +29,17 @@ export default function CadastroScreen() {
       const response = await cadastroUsuario(newUser);
       alert("Cadastro realizado com sucesso!");
 
-      // Best-effort: persist the user locally in SQLite (if available)
+      // Set user in context (Supabase auth subscription will also update state)
       try {
-        const dbReady = await initDB();
-        // response from local cadastroUsuario is { usuario } - use any to be permissive
         const usuario = (response && ((response as any).usuario || (response as any).user || response)) as any;
-        if (dbReady && usuario && usuario.id) {
-          await addUser({
-            id: usuario.id.toString(),
-            email: usuario.email || email,
-            name: usuario.nome || usuario.name || nome || "",
-            password: password as any,
-            avatar: usuario?.avatar || null,
-            tipo: usuario?.tipo || null,
-          });
-          // eslint-disable-next-line no-console
-          console.log('User saved locally in SQLite');
-        } else if (!dbReady && usuario) {
-          // fallback: store user list in AsyncStorage so login works on web or when SQLite missing
+        if (usuario && usuario.id) {
           try {
-            const raw = await AsyncStorage.getItem('local_users');
-            const list = raw ? JSON.parse(raw) : [];
-            list.unshift({ id: usuario.id.toString(), email: usuario.email || email, name: usuario.nome || usuario.name || nome || '', password });
-            await AsyncStorage.setItem('local_users', JSON.stringify(list));
-            console.log('User saved to AsyncStorage fallback');
-          } catch (e) {
-            console.warn('Failed to save fallback user to AsyncStorage', e);
-          }
+            setUser({ id: usuario.id.toString(), name: usuario.nome || usuario.name || nome || undefined, email: usuario.email || email || undefined });
+          } catch (e) {}
         }
-      } catch (localErr) {
-        // Don't block the flow; just warn
-        // eslint-disable-next-line no-console
-        console.warn('Could not save user locally after register:', localErr);
-      }
+      } catch (e) {}
 
-        // set global user context so other pages can read the logged-in user
-        try {
-          const usuario = (response && ((response as any).usuario || (response as any).user || response)) as any;
-          if (usuario && usuario.id) {
-            try {
-              setUser({ id: usuario.id.toString(), name: usuario.nome || usuario.name || nome || undefined, email: usuario.email || email || undefined });
-            } catch (e) {}
-          }
-        } catch (e) {
-          // ignore
-        }
-
-        router.push("/");
+      router.push("/");
     } catch (error) {
       console.error("Erro no cadastro:", error);
       alert("Erro ao cadastrar. Verifique seus dados e tente novamente.");

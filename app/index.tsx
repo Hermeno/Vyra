@@ -4,7 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import React, { useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useUser } from '../contexts/UserContext.js';
-import { loginUsuario } from "../services/auth.js";
+import { loginUsuario } from "../src/services/auth.wrapper";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -21,33 +21,19 @@ export default function LoginScreen() {
 
     try {
       const data = await loginUsuario({ email, password });
-      if (data && data.token) {
-        // loginUsuario already stores token in SecureStore for local flow,
-        // but ensure it's present for compatibility.
-        try {
-          await SecureStore.setItemAsync("token", data.token);
-          if ((data as any).usuario?.nome) {
-            await SecureStore.setItemAsync("nome", (data as any).usuario.nome);
-          }
-        } catch (e) {
-          // ignore storage errors
-        }
-        // populate global user context if available
+      if (data) {
+        // set global user context if supabase returned user
         try {
           const usuario = (data as any)?.usuario;
           if (usuario) {
-            setUser({
-              id: usuario.id?.toString() || usuario.usuarioId?.toString() || String(usuario._id || usuario.id || '0'),
-              name: usuario.nome || usuario.name || usuario.displayName || undefined,
-              email: usuario.email || undefined,
-            });
+            setUser({ id: usuario.id?.toString(), name: usuario.nome || usuario.name || undefined, email: usuario.email || undefined });
           }
         } catch (e) {
           // ignore
         }
         router.replace("/home" as any);
       } else {
-        alert("Falha no login: token não recebido.");
+        alert("Falha no login. Verifique suas credenciais.");
       }
     } catch (error) {
   console.error("Erro no login:", error);

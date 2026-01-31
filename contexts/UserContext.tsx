@@ -1,5 +1,5 @@
-import * as SecureStore from 'expo-secure-store';
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { getCurrentUser, onAuthStateChange, signOut } from '../src/services/auth.service';
 
 type User = { id: string; name?: string; email?: string } | null;
 
@@ -15,45 +15,47 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUserState] = useState<User>(null);
 
   useEffect(() => {
-    // load persisted user from SecureStore (best-effort)
-    (async () => { try {
-        const id = await SecureStore.getItemAsync('usuarioId');
-        const nome = await SecureStore.getItemAsync('nome');
-        const email = await SecureStore.getItemAsync('email');
-        if (id) {
-          setUserState({ id, name: nome || undefined, email: email || undefined });
-        }
-      } catch (err) {
-        console.warn('UserProvider: failed to read SecureStore', err);
+    let mounted = true;
+
+    (async () => {
+      try {
+        const u = await getCurrentUser();
+        if (!mounted) return;
+        if (u) setUserState({ id: u.id, name: (u.user_metadata && (u.user_metadata.name || u.user_metadata.nome)) || undefined, email: u.email || undefined });
+      } catch (e) {
+        console.warn('UserProvider: getCurrentUser failed', e);
       }
     })();
+
+    const unsub = onAuthStateChange((event, session) => {
+      try {
+        const u = (session && session.user) || null;
+        if (u) {
+          setUserState({ id: u.id, name: (u.user_metadata && (u.user_metadata.name || u.user_metadata.nome)) || undefined, email: u.email || undefined });
+        } else {
+          setUserState(null);
+        }
+      } catch (e) {
+        console.warn('onAuthStateChange handler failed', e);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      try { if (unsub) unsub(); } catch (_) {}
+    };
   }, []);
 
   const setUser = (u: User) => {
     setUserState(u);
-    // persist best-effort
-    (async () => {
-      try {
-        if (u) {
-          await SecureStore.setItemAsync('usuarioId', u.id);
-          if (u.name) await SecureStore.setItemAsync('nome', u.name);
-          if (u.email) await SecureStore.setItemAsync('email', u.email);
-        }
-      } catch (e) {
-        console.warn('UserProvider: failed to persist user', e);
-      }
-    })();
   };
 
   const clearUser = async () => {
     setUserState(null);
     try {
-      await SecureStore.deleteItemAsync('token');
-      await SecureStore.deleteItemAsync('usuarioId');
-      await SecureStore.deleteItemAsync('nome');
-      await SecureStore.deleteItemAsync('email');
+      await signOut();
     } catch (e) {
-      console.warn('UserProvider: failed to clear SecureStore', e);
+      console.warn('UserProvider.clearUser: signOut failed', e);
     }
   };
 
