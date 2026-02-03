@@ -6,8 +6,8 @@ import { getUsers } from '../src/services/user.service';
 
 type UserItem = {
   id: string;
-  email?: string;
-  name?: string;
+  phone?: string;
+  display_name?: string;
   avatar?: string | null;
 };
 
@@ -21,9 +21,9 @@ export default function SearchUsers() {
     let mounted = true;
     (async () => {
       try {
-        const list = await getUsers();
-        if (!mounted) return;
-        setUsers(list.map((u: any) => ({ id: u.id?.toString() || String(u._id || u.usuarioId || ''), name: u.name || u.nome || '', email: u.email || '' , avatar: u.avatar || null })));
+  const list = await getUsers();
+  if (!mounted) return;
+  setUsers(list.map((u: any) => ({ id: u.id?.toString() || String(u._id || u.usuarioId || ''), display_name: u.display_name || u.name || '', phone: u.phone || '' , avatar: u.avatar || null })));
       } catch (e) {
         console.warn('SearchUsers: failed to load users from supabase', e);
       } finally {
@@ -67,8 +67,8 @@ export default function SearchUsers() {
             <Image source={{ uri: item.avatar || 'https://via.placeholder.com/64' }} style={{ width: 56, height: 56, borderRadius: 28, marginRight: 12 }} />
 
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: '600' }}>{item.name || 'Usuário'}</Text>
-              <Text style={{ color: '#666', marginTop: 4 }}>{item.email || ''}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '600' }}>{item.display_name || 'Usuário'}</Text>
+              <Text style={{ color: '#666', marginTop: 4 }}>{item.phone || ''}</Text>
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>

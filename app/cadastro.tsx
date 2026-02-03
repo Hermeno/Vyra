@@ -1,16 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import * as SecureStore from 'expo-secure-store';
+import React, { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import PhoneInput from 'react-native-phone-number-input';
 import { useUser } from '../contexts/UserContext.js';
-import { cadastroUsuario } from "../src/services/auth.wrapper";
+import { cadastroUsuario } from "../src/services/auth.firebase.wrapper";
 
 
 export default function CadastroScreen() {
   const router = useRouter();
   const { setUser } = useUser();
   const [nome, setNome] = useState("");
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const phoneInputRef = useRef<any>(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -18,11 +21,11 @@ export default function CadastroScreen() {
 
   const handleCadastro = async () => {
     const newUser = {
-      nome,
-      email,
+      display_name: nome,
+      phone,
       password,
     };
-    if (!nome || !email || !password) {
+    if (!nome || !phone || !password) {
       alert("Por favor, preencha todos os campos.");
       return;
     }
@@ -32,24 +35,33 @@ export default function CadastroScreen() {
     }
     setLoading(true);
     try {
-      const response = await cadastroUsuario(newUser);
+  const response = await cadastroUsuario(newUser);
 
-      // cadastroUsuario returns { usuario, warning } or throws on network auth error
+      // cadastroUsuario returns { usuario, warning } or error
       const usuario = (response && ((response as any).usuario || (response as any).user || response)) as any;
 
+      if (response && (response as any).error) {
+        // fatal error during signup — do not proceed to home
+        alert('Erro ao cadastrar: ' + (response as any).error);
+        return;
+      }
+
       if (response && (response as any).warning) {
+        // user created in Auth but profile creation warned — notify but continue
         alert('Cadastro efetuado, mas houve uma advertência: ' + (response as any).warning);
-      } else if (response && (response as any).error) {
-        // our wrapper may return an error string when profile insert failed
-        alert('Cadastro efetuado, porém: ' + (response as any).error);
       } else {
         alert('Cadastro realizado com sucesso!');
       }
 
-      // Update context with minimal info; the Supabase auth listener will populate full user when available
+      // Update context with minimal info; continue to home on success or warning
       try {
         if (usuario && usuario.id) {
-          setUser({ id: usuario.id.toString(), name: usuario.nome || usuario.name || nome || undefined, email: usuario.email || email || undefined });
+          setUser({ id: usuario.id.toString(), name: usuario.nome || usuario.display_name || nome || undefined, email: undefined });
+          try {
+            await SecureStore.setItemAsync('local_user_id', usuario.id.toString());
+          } catch (e) {
+            console.warn('SecureStore.setItemAsync failed', e);
+          }
         }
       } catch (e) {
         console.warn('setUser failed', e);
@@ -91,17 +103,18 @@ export default function CadastroScreen() {
           />
         </View>
 
-        {/* Email */}
+        {/* Telefone */}
         <View className="w-full mb-6">
-          <Text className="text-text-light mb-2 font-semibold">Email</Text>
-          <TextInput
-            className="border border-subtle-light bg-white rounded-xl px-4 py-5 text-text-light focus:border-primary"
-            placeholder="seu@email.com"
-            placeholderTextColor="#9ca3af"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            value={email}
-            onChangeText={setEmail}
+          <Text className="text-text-light mb-2 font-semibold">Telefone</Text>
+          <PhoneInput
+            ref={phoneInputRef}
+            defaultValue={phone}
+            defaultCode="BR"
+            layout="first"
+            onChangeFormattedText={(text) => setPhone(text)}
+            containerStyle={{ width: '100%', borderRadius: 12 }}
+            textContainerStyle={{ paddingVertical: 0, borderRadius: 12 }}
+            textInputProps={{ placeholder: '(99) 99999-9999' }}
           />
         </View>
 

@@ -52,7 +52,8 @@
       "router": {},
       "eas": {
         "projectId": "6ad5cff3-798d-4f88-89d9-37224c28a0fa"
-      }
+      },
+      "EXPO_PUBLIC_USE_SUPABASE_AUTH": "true"
     }
   }
 }

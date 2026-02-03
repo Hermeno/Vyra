@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Text, TextInput, TouchableOpacity, View } from "react-native";
+import PhoneInput from 'react-native-phone-number-input';
 import { useUser } from '../contexts/UserContext.js';
-import { loginUsuario } from "../src/services/auth.wrapper";
+import { loginUsuario } from "../src/services/auth.firebase.wrapper";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -20,21 +21,39 @@ export default function LoginScreen() {
     }
 
     try {
-      const data = await loginUsuario({ email, password });
-      if (data) {
-        // set global user context if supabase returned user
-        try {
-          const usuario = (data as any)?.usuario;
-          if (usuario) {
-            setUser({ id: usuario.id?.toString(), name: usuario.nome || usuario.name || undefined, email: usuario.email || undefined });
-          }
-        } catch (e) {
-          // ignore
-        }
-        router.replace("/home" as any);
-      } else {
-        alert("Falha no login. Verifique suas credenciais.");
+      // legacy: email variable is used as phone in phone-login flow
+      const phone = email;
+      const data = await loginUsuario({ phone, password });
+
+      // defensive checks: loginUsuario returns an object even on failure
+      if ((data as any)?.error) {
+        console.error('Login failed (auth wrapper):', (data as any).error);
+        // Treat auth/invalid-credential and similar as generic login failure
+        alert('Contacto ou senha inválidos.');
+        return;
       }
+
+      const usuario = (data as any)?.usuario;
+      if (!usuario) {
+        // No user returned — treat as login failure
+        console.error('Login did not return a usuario object:', data);
+        alert('Contacto ou senha inválidos.');
+        return;
+      }
+
+      // Successful login: set global user context and persist id
+      try {
+        setUser({ id: usuario.id?.toString(), name: usuario.nome || usuario.name || undefined, email: undefined });
+        try {
+          await SecureStore.setItemAsync('local_user_id', usuario.id?.toString());
+        } catch (e) {
+          console.warn('SecureStore.setItemAsync failed', e);
+        }
+      } catch (e) {
+        console.warn('Failed to set user after login:', e);
+      }
+
+      router.replace('/home' as any);
     } catch (error) {
   console.error("Erro no login:", error);
   const msg = (error as any)?.message || String(error);
@@ -75,15 +94,16 @@ export default function LoginScreen() {
 
       {/* Inputs */}
       <View className="w-full mb-6">
-        <Text className="text-text-light mb-2 font-semibold">Email</Text>
-        <TextInput
-          className="border border-subtle-light bg-white rounded-xl px-4 py-5 text-text-light focus:border-primary"
-          placeholder="seu@email.com"
-          placeholderTextColor="#9ca3af"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
+        <Text className="text-text-light mb-2 font-semibold">Telefone</Text>
+        <PhoneInput
+          ref={useRef(null)}
+          defaultValue={email}
+          defaultCode="BR"
+          layout="first"
+          onChangeFormattedText={(text) => setEmail(text)}
+          containerStyle={{ width: '100%', borderRadius: 12 }}
+          textContainerStyle={{ paddingVertical: 0, borderRadius: 12 }}
+          textInputProps={{ placeholder: '(99) 99999-9999' }}
         />
       </View>
 
